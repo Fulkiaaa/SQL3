@@ -1,0 +1,71 @@
+@startuml diagramme_etats_emprunt
+' =====================================================
+' DIAGRAMME D'ÉTATS - CYCLE DE VIE D'UN EMPRUNT
+' =====================================================
+
+skinparam shadowing false
+skinparam state {
+  BackgroundColor #FEFEFE
+  BorderColor #444444
+  ArrowColor #555555
+  FontStyle bold
+}
+
+title Cycle de vie d'un Emprunt
+
+[*] --> Demande : adhérent demande un emprunt
+
+state Demande {
+  Demande : / vérifier disponibilité
+  Demande : / vérifier quota adhérent
+}
+
+Demande --> Refuse : conditions non remplies
+Demande --> EnCours : conditions OK
+
+state EnCours {
+  EnCours : entry / dateEmprunt = today
+  EnCours : entry / dateRetourPrevue = today + 21j
+  EnCours : entry / exemplaire.disponible = false
+}
+
+EnCours --> Prolonge : prolonger()\n[avant date retour prévue]
+state Prolonge {
+  Prolonge : / dateRetourPrevue += 14j
+  Prolonge : / max 1 prolongation
+}
+Prolonge --> EnCours
+
+EnCours --> EnRetard : today > dateRetourPrevue\nET dateRetourReelle = null
+
+state EnRetard {
+  EnRetard : do / calculer pénalité
+  EnRetard : do / notifier adhérent
+}
+
+EnCours --> Cloture : retourner()
+EnRetard --> Cloture : retourner()
+
+state Cloture {
+  Cloture : entry / dateRetourReelle = today
+  Cloture : entry / exemplaire.disponible = true
+}
+
+Cloture --> [*]
+Refuse --> [*]
+
+note right of Refuse
+  Motifs possibles :
+  - exemplaire indisponible
+  - quota emprunts atteint (5)
+  - adhérent en retard sur
+    un autre emprunt
+end note
+
+note left of EnRetard
+  Génère automatiquement
+  des notifications de
+  rappel à l'adhérent
+end note
+
+@enduml

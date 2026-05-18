@@ -1,0 +1,97 @@
+@startuml diagramme_sequence_emprunt
+' =====================================================
+' DIAGRAMME DE SÉQUENCE - SCÉNARIO D'EMPRUNT
+' =====================================================
+
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #555555
+  LifeLineBorderColor #444444
+  LifeLineBackgroundColor #FEFEFE
+  ParticipantBorderColor #444444
+  ParticipantBackgroundColor #FFF8E7
+  ActorBorderColor #444444
+}
+
+title Scénario nominal — Emprunt d'un exemplaire
+
+actor "Adhérent" as User
+participant ":InterfaceWeb" as UI
+participant ":Bibliotheque" as Biblio
+participant ":Utilisateur" as U
+participant ":Exemplaire" as E
+participant ":Emprunt" as Emp
+database "BD" as DB
+
+User -> UI : rechercher("Le Seigneur des Anneaux")
+activate UI
+UI -> Biblio : rechercherLivre(titre)
+activate Biblio
+Biblio -> DB : SELECT * FROM livres WHERE titre LIKE ...
+DB --> Biblio : liste de livres
+Biblio --> UI : résultats
+deactivate Biblio
+UI --> User : affichage catalogue
+deactivate UI
+
+User -> UI : selectionner(exemplaire 104)
+activate UI
+User -> UI : emprunter()
+
+UI -> Biblio : emprunter(idUser, idExemplaire)
+activate Biblio
+
+' --- Authentification ---
+Biblio -> U : authentifier(idUser)
+activate U
+U --> Biblio : OK
+deactivate U
+
+' --- Vérification disponibilité ---
+Biblio -> E : estDisponible()
+activate E
+E --> Biblio : true
+deactivate E
+
+' --- Vérification quota utilisateur ---
+Biblio -> U : nbEmpruntsActifs()
+activate U
+U --> Biblio : 2
+deactivate U
+
+alt nbEmprunts < 5 ET exemplaire disponible
+
+  ' --- Création de l'emprunt ---
+  Biblio -> Emp : new Emprunt(user, exemplaire, today, today+21j)
+  activate Emp
+  Emp --> Biblio : empruntCree
+  deactivate Emp
+
+  ' --- Persistance ---
+  Biblio -> DB : INSERT INTO emprunts VALUES (...)
+  activate DB
+  DB --> Biblio : OK
+  deactivate DB
+
+  ' --- Mise à jour de l'exemplaire ---
+  Biblio -> E : marquerEmprunte()
+  activate E
+  E -> DB : UPDATE exemplaires SET disponible = false
+  activate DB
+  DB --> E : OK
+  deactivate DB
+  E --> Biblio : OK
+  deactivate E
+
+  Biblio --> UI : succès(empruntCree)
+  UI --> User : "Emprunt confirmé,\nretour prévu le ..."
+
+else exemplaire indisponible ou quota dépassé
+  Biblio --> UI : erreur(motif)
+  UI --> User : message d'erreur
+end
+
+deactivate Biblio
+deactivate UI
+
+@enduml

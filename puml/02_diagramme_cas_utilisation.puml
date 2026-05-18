@@ -1,0 +1,154 @@
+@startuml diagramme_cas_utilisation_bibliotheque
+' =====================================================
+' DIAGRAMME DE CAS D'UTILISATION - SYSTÈME DE BIBLIOTHÈQUE
+' (Version enrichie avec cas liés aux auteurs)
+' =====================================================
+
+left to right direction
+skinparam shadowing false
+skinparam actorStyle awesome
+skinparam usecaseBackgroundColor #FEFEFE
+skinparam usecaseBorderColor #444444
+skinparam ArrowColor #555555
+skinparam packageBackgroundColor #FAFAFA
+skinparam packageBorderColor #888888
+
+title Système de Bibliothèque — Cas d'utilisation
+
+' ===== ACTEURS =====
+actor "Adhérent" as Adherent
+actor "Étudiant" as Etudiant
+actor "Enseignant" as Enseignant
+actor "Bibliothécaire" as Biblio
+actor "Administrateur" as Admin
+
+' Héritage entre acteurs
+Etudiant --|> Adherent
+Enseignant --|> Adherent
+Admin --|> Biblio
+
+' ===== SYSTÈME =====
+rectangle "Système de Bibliothèque" {
+
+  ' --- Cas regroupés par domaine fonctionnel ---
+
+  package "Catalogue & Recherche" {
+    usecase "Consulter le catalogue" as UC_Consulter
+    usecase "Rechercher un livre\npar titre / ISBN" as UC_Rechercher
+    usecase "Consulter la fiche\nd'un auteur" as UC_FicheAuteur
+    usecase "Rechercher les livres\nd'un auteur" as UC_LivresAuteur
+    usecase "Filtrer par genre,\nannée, nationalité" as UC_Filtrer
+  }
+
+  package "Emprunts (côté adhérent)" {
+    usecase "Emprunter un exemplaire" as UC_Emprunter
+    usecase "Retourner un exemplaire" as UC_Retourner
+    usecase "Prolonger un emprunt" as UC_Prolonger
+    usecase "Consulter ses emprunts\nen cours" as UC_MesEmprunts
+    usecase "Consulter son\nhistorique" as UC_Historique
+  }
+
+  package "Gestion du fonds" {
+    usecase "Ajouter un livre\nau catalogue" as UC_AjouterLivre
+    usecase "Ajouter un exemplaire\nphysique" as UC_AjouterExemplaire
+    usecase "Mettre à jour l'état\nd'un exemplaire" as UC_EtatExemplaire
+    usecase "Retirer un exemplaire\n(perte, dégradation)" as UC_Retirer
+  }
+
+  package "Gestion des auteurs" {
+    usecase "Créer une fiche\nauteur" as UC_CreerAuteur
+    usecase "Modifier une fiche\nauteur" as UC_ModifierAuteur
+    usecase "Associer un auteur\nà un livre" as UC_AssocierAuteur
+    usecase "Fusionner des doublons\nd'auteurs" as UC_FusionAuteur
+  }
+
+  package "Gestion des adhérents" {
+    usecase "Inscrire un nouvel\nadhérent" as UC_Inscrire
+    usecase "Mettre à jour un\nadhérent" as UC_MajAdherent
+    usecase "Suspendre un adhérent" as UC_Suspendre
+    usecase "Gérer les retards" as UC_Retards
+  }
+
+  package "Administration" {
+    usecase "Consulter les\nstatistiques" as UC_Stats
+    usecase "Exporter des rapports" as UC_Rapports
+    usecase "Gérer les comptes\nutilisateurs internes" as UC_GererStaff
+  }
+
+  ' --- Cas d'utilisation transverses (inclus / étendus) ---
+  usecase "Vérifier disponibilité" as UC_Dispo
+  usecase "S'authentifier" as UC_Auth
+  usecase "Notifier l'emprunteur" as UC_Notif
+}
+
+' ===== ASSOCIATIONS ACTEURS / CAS =====
+
+' --- Adhérent (et ses sous-types) ---
+Adherent --> UC_Consulter
+Adherent --> UC_Rechercher
+Adherent --> UC_FicheAuteur
+Adherent --> UC_LivresAuteur
+Adherent --> UC_Filtrer
+Adherent --> UC_Emprunter
+Adherent --> UC_Retourner
+Adherent --> UC_Prolonger
+Adherent --> UC_MesEmprunts
+Adherent --> UC_Historique
+
+' --- Bibliothécaire ---
+Biblio --> UC_Inscrire
+Biblio --> UC_MajAdherent
+Biblio --> UC_AjouterLivre
+Biblio --> UC_AjouterExemplaire
+Biblio --> UC_EtatExemplaire
+Biblio --> UC_Retirer
+Biblio --> UC_Retards
+Biblio --> UC_Emprunter
+Biblio --> UC_Retourner
+Biblio --> UC_CreerAuteur
+Biblio --> UC_ModifierAuteur
+Biblio --> UC_AssocierAuteur
+
+' --- Administrateur ---
+Admin --> UC_Stats
+Admin --> UC_Rapports
+Admin --> UC_GererStaff
+Admin --> UC_Suspendre
+Admin --> UC_FusionAuteur
+
+' ===== INCLUDE & EXTEND =====
+
+' Authentification requise pour toute action personnalisée
+UC_Emprunter ..> UC_Auth : <<include>>
+UC_Retourner ..> UC_Auth : <<include>>
+UC_Prolonger ..> UC_Auth : <<include>>
+UC_MesEmprunts ..> UC_Auth : <<include>>
+UC_Historique ..> UC_Auth : <<include>>
+
+' Vérification disponibilité incluse dans emprunt
+UC_Emprunter ..> UC_Dispo : <<include>>
+
+' Lien entre fiche auteur et livres
+UC_FicheAuteur ..> UC_LivresAuteur : <<include>>
+
+' Lien entre ajout de livre et association d'auteur
+UC_AjouterLivre ..> UC_AssocierAuteur : <<include>>
+
+' Notifications optionnelles
+UC_Retards ..> UC_Notif : <<extend>>
+UC_Emprunter ..> UC_Notif : <<extend>>
+UC_Retourner ..> UC_Notif : <<extend>>
+
+note bottom of UC_Notif
+  Extension optionnelle :
+  envoi d'un e-mail à l'adhérent
+  (confirmation, rappel, retard)
+end note
+
+note right of UC_FicheAuteur
+  Affiche : nom, prénom, nationalité,
+  dates, et la liste des livres
+  présents au catalogue.
+end note
+
+@enduml

@@ -1,0 +1,155 @@
+@startuml diagramme_classes_bibliotheque
+' =====================================================
+' DIAGRAMME DE CLASSES - SYSTÈME DE BIBLIOTHÈQUE
+' =====================================================
+
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam shadowing false
+skinparam classBackgroundColor #FEFEFE
+skinparam classBorderColor #444444
+skinparam ArrowColor #555555
+hide empty members
+
+title Système de Bibliothèque — Diagramme de classes
+
+' ----- TYPE COMPOSITE -----
+class Adresse <<DataType>> #FFF8E7 {
+  - rue : String
+  - codePostal : Integer
+  - ville : String
+  - pays : String
+}
+
+' ----- CLASSE UTILISATEUR (mère) -----
+class Utilisateur {
+  - idUtilisateur : Integer
+  - nom : String
+  - prenom : String
+  - email : String
+  - telephones : Set<String>
+  - dateInscription : Date
+  + emprunter(ex : Exemplaire) : Emprunt
+  + retourner(emp : Emprunt) : void
+  + nbEmpruntsActifs() : Integer
+  + estAJour() : Boolean
+}
+
+' ----- SOUS-CLASSES (héritage) -----
+class Etudiant {
+  - numeroEtudiant : String
+  - etablissement : String
+  - cycle : String
+}
+
+class Enseignant {
+  - discipline : String
+  - etablissement : String
+}
+
+' ----- CLASSE AUTEUR -----
+class Auteur {
+  - idAuteur : Integer
+  - nom : String
+  - prenom : String
+  - nationalite : String
+  - dateNaissance : Date
+  - dateDeces : Date
+  + age() : Integer
+  + listerOeuvres() : List<Livre>
+}
+
+' ----- CLASSE LIVRE (œuvre) -----
+class Livre {
+  - isbn : String
+  - titre : String
+  - anneePublication : Integer
+  - genre : GenreLivre
+  - editeur : String
+  - nbPages : Integer
+  + nbExemplairesDispo() : Integer
+  + ajouterAuteur(a : Auteur) : void
+}
+
+' ----- CLASSE EXEMPLAIRE (instance physique) -----
+class Exemplaire {
+  - idExemplaire : Integer
+  - codeBarre : String
+  - etat : EtatExemplaire
+  - dateAcquisition : Date
+  - disponible : Boolean
+  + marquerEmprunte() : void
+  + marquerDisponible() : void
+}
+
+' ----- CLASSE EMPRUNT -----
+class Emprunt {
+  - idEmprunt : Integer
+  - dateEmprunt : Date
+  - dateRetourPrevue : Date
+  - dateRetourReelle : Date
+  + estEnRetard() : Boolean
+  + duree() : Integer
+  + prolonger(jours : Integer) : void
+  + cloturer() : void
+}
+
+' ----- ENUMERATIONS -----
+enum GenreLivre <<enumeration>> {
+  ROMAN
+  ESSAI
+  BD
+  POESIE
+  SCIENCE
+  JEUNESSE
+  HISTOIRE
+}
+
+enum EtatExemplaire <<enumeration>> {
+  NEUF
+  BON
+  USE
+  ABIME
+  PERDU
+}
+
+' ===== RELATIONS =====
+
+' Héritage
+Utilisateur <|-- Etudiant
+Utilisateur <|-- Enseignant
+
+' Composition : un livre possède ses exemplaires (cycle de vie lié)
+Livre "1" *-- "1..*" Exemplaire : possède >
+
+' Association : Livre <-> Auteur (n-aire)
+Livre "1..*" -- "1..*" Auteur : écrit par >
+
+' Associations autour de l'emprunt
+Utilisateur "1" -- "0..*" Emprunt : effectue >
+Exemplaire "1" -- "0..*" Emprunt : concerne >
+
+' Type composite (utilisation comme attribut)
+Utilisateur *-- "1" Adresse : adresse >
+
+' Énumérations utilisées comme types d'attributs
+Livre ..> GenreLivre : <<uses>>
+Exemplaire ..> EtatExemplaire : <<uses>>
+
+' ===== NOTES =====
+note right of Emprunt
+  Règle métier :
+  dateRetourPrevue = dateEmprunt + 21 jours
+  estEnRetard si :
+    dateRetourReelle = null
+    ET aujourd'hui > dateRetourPrevue
+end note
+
+note bottom of Exemplaire
+  Un exemplaire est un objet physique
+  (un livre dans le rayonnage).
+  Plusieurs exemplaires peuvent partager
+  le même Livre (même ISBN).
+end note
+
+@enduml

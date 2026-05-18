@@ -1,0 +1,96 @@
+@startuml diagramme_sequence_retour
+' =====================================================
+' DIAGRAMME DE SÉQUENCE - SCÉNARIO DE RETOUR
+' =====================================================
+
+skinparam shadowing false
+skinparam sequence {
+  ArrowColor #555555
+  LifeLineBorderColor #444444
+  LifeLineBackgroundColor #FEFEFE
+  ParticipantBorderColor #444444
+  ParticipantBackgroundColor #FFF8E7
+  ActorBorderColor #444444
+}
+
+title Scénario nominal — Retour d'un exemplaire emprunté
+
+actor "Adhérent" as User
+participant ":InterfaceWeb" as UI
+participant ":Bibliotheque" as Biblio
+participant ":Emprunt" as Emp
+participant ":Exemplaire" as E
+participant ":Utilisateur" as U
+database "BD" as DB
+
+' --- Étape 1 : Identification du retour ---
+User -> UI : scanner(codeBarre)
+activate UI
+UI -> Biblio : rechercherEmpruntActif(codeBarre)
+activate Biblio
+
+Biblio -> DB : SELECT * FROM emprunts e\nJOIN exemplaires ex ON ex.id = e.id_exemplaire\nWHERE ex.code_barre = ?\nAND e.date_retour_reelle IS NULL
+activate DB
+DB --> Biblio : empruntActif
+deactivate DB
+
+' --- Étape 2 : Vérification ---
+alt aucun emprunt actif trouvé
+  Biblio --> UI : erreur("Pas d'emprunt en cours\npour cet exemplaire")
+  UI --> User : message d'erreur
+else emprunt actif trouvé
+
+  ' --- Étape 3 : Calcul d'éventuel retard ---
+  Biblio -> Emp : estEnRetard()
+  activate Emp
+  Emp --> Biblio : true / false
+  deactivate Emp
+
+  alt retard détecté
+    Biblio -> Emp : duree()
+    activate Emp
+    Emp --> Biblio : nbJoursRetard
+    deactivate Emp
+
+    Biblio -> U : enregistrerRetard(nbJours)
+    activate U
+    U --> Biblio : OK
+    deactivate U
+
+    note right of Biblio
+      Selon la politique :
+      - notification simple
+      - ou pénalité (suspension
+        d'emprunt temporaire)
+    end note
+  end
+
+  ' --- Étape 4 : Clôture de l'emprunt ---
+  Biblio -> Emp : cloturer()
+  activate Emp
+  Emp -> DB : UPDATE emprunts\nSET date_retour_reelle = today\nWHERE id_emprunt = ?
+  activate DB
+  DB --> Emp : OK
+  deactivate DB
+  Emp --> Biblio : OK
+  deactivate Emp
+
+  ' --- Étape 5 : Libération de l'exemplaire ---
+  Biblio -> E : marquerDisponible()
+  activate E
+  E -> DB : UPDATE exemplaires\nSET disponible = true\nWHERE id_exemplaire = ?
+  activate DB
+  DB --> E : OK
+  deactivate DB
+  E --> Biblio : OK
+  deactivate E
+
+  ' --- Étape 6 : Confirmation ---
+  Biblio --> UI : succès(empruntCloture)
+  UI --> User : "Retour enregistré.\nMerci !"
+end
+
+deactivate Biblio
+deactivate UI
+
+@enduml
